@@ -1,48 +1,79 @@
-import React, { useState } from 'react';
-
-const SESSION_KEY = 'shabbir_admin_authed_v1';
-
-function getAdminPassword() {
-  return (typeof import.meta !== 'undefined' && import.meta.env?.VITE_ADMIN_PASSWORD) || 'ChangeMe-SetVITE_ADMIN_PASSWORD';
-}
+import React, { useEffect, useState } from 'react';
+import { supabase } from '../../lib/supabase.js';
+import { LogOut } from 'lucide-react';
 
 export default function AdminGate({ children }) {
-  const [authed, setAuthed] = useState(() => {
-    try { return sessionStorage.getItem(SESSION_KEY) === 'true'; } catch { return false; }
-  });
-  const [input, setInput] = useState('');
+  const [session, setSession] = useState(undefined); // undefined = checking, null = signed out
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session ?? null));
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      setSession(newSession);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (input === getAdminPassword()) {
-      try { sessionStorage.setItem(SESSION_KEY, 'true'); } catch {}
-      setAuthed(true);
-      setError('');
-    } else {
-      setError('Incorrect password.');
-    }
+    setSubmitting(true);
+    setError('');
+    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+    setSubmitting(false);
+    if (signInError) setError(signInError.message || 'Sign in failed.');
   };
 
-  if (authed) return children;
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+  };
+
+  if (session === undefined) {
+    return <div style={styles.wrap} />; // brief check, avoids flashing the login form
+  }
+
+  if (!session) {
+    return (
+      <div style={styles.wrap}>
+        <form onSubmit={handleSubmit} style={styles.card}>
+          <h1 style={styles.title}>Admin Access</h1>
+          <p style={styles.subtitle}>Sign in with your admin account to continue.</p>
+          <input
+            type="email"
+            autoFocus
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Email"
+            style={styles.input}
+          />
+          <input
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Password"
+            style={styles.input}
+          />
+          {error && <p style={styles.error}>{error}</p>}
+          <button type="submit" disabled={submitting} style={styles.button}>
+            {submitting ? 'Signing in…' : 'Sign in'}
+          </button>
+        </form>
+      </div>
+    );
+  }
 
   return (
-    <div style={styles.wrap}>
-      <form onSubmit={handleSubmit} style={styles.card}>
-        <h1 style={styles.title}>Admin Access</h1>
-        <p style={styles.subtitle}>Enter the admin password to continue.</p>
-        <input
-          type="password"
-          autoFocus
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Password"
-          style={styles.input}
-        />
-        {error && <p style={styles.error}>{error}</p>}
-        <button type="submit" style={styles.button}>Enter</button>
-      </form>
-    </div>
+    <>
+      <button type="button" onClick={handleSignOut} style={styles.signOutBtn} title="Sign out">
+        <LogOut size={15} />
+        <span>Sign out</span>
+      </button>
+      {children}
+    </>
   );
 }
 
@@ -86,6 +117,22 @@ const styles = {
     color: '#111',
     fontWeight: 600,
     fontSize: 14,
+    cursor: 'pointer',
+  },
+  signOutBtn: {
+    position: 'fixed',
+    top: 14,
+    left: 14,
+    zIndex: 2000,
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 6,
+    padding: '7px 12px',
+    borderRadius: 8,
+    border: '1px solid rgba(255,255,255,0.2)',
+    background: '#15151b',
+    color: '#fff',
+    fontSize: 12.5,
     cursor: 'pointer',
   },
 };
