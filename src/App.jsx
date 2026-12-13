@@ -9,6 +9,7 @@ import TabContact from './components/TabContact';
 import ProjectModal from './components/ProjectModal';
 import ResumeModal from './components/ResumeModal';
 import AdminDashboard from './components/admin/AdminDashboard';
+import AdminGate from './components/admin/AdminGate';
 import EditorialPortfolio from './components/EditorialPortfolio';
 import BrandGuidelinesPage from './components/BrandGuidelinesPage';
 import { getStoredPortfolioData, fetchPortfolioData } from './data/portfolioData';
@@ -94,11 +95,13 @@ export default function App() {
   // If in Admin Mode (triggered ONLY by URL #admin), render the CMS Dashboard
   if (isAdmin) {
     return (
-      <AdminDashboard 
-        data={data}
-        onUpdateData={(newData) => setData(newData)}
-        onExitAdmin={handleExitAdmin}
-      />
+      <AdminGate>
+        <AdminDashboard
+          data={data}
+          onUpdateData={(newData) => setData(newData)}
+          onExitAdmin={handleExitAdmin}
+        />
+      </AdminGate>
     );
   }
 
